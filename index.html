@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Match Day — Broadcast HUD</title>
+<style>
+  :root{
+    --pitch-a: #2c7a3d;
+    --pitch-b: #327f43;
+    --navy: #0c1e3d;
+    --navy-2: #142a52;
+    --glass: rgba(6, 20, 12, 0.55);
+    --glass-border: rgba(255,255,255,0.12);
+    --teal: #35e0c4;
+    --gold: #f5b942;
+    --home: #4fa8e8;
+    --home-dark: #1d5a94;
+    --away: #e8e4d8;
+    --away-dark: #2b2b2b;
+    --ink: #eef3f0;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{
+    height:100%;
+    background:#05080a;
+    font-family: 'Arial Narrow', Arial, Helvetica, sans-serif;
+    color: var(--ink);
+    overflow:hidden;
+  }
+  #stage{
+    position:relative;
+    width:100vw;
+    height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:
+      radial-gradient(ellipse at 50% -10%, rgba(40,60,80,0.55), transparent 55%),
+      linear-gradient(180deg, #0a0f14 0%, #05070a 60%, #030405 100%);
+  }
+  #broadcast{
+    position:relative;
+    width:min(96vw, 177.7vh);
+    aspect-ratio:16/9;
+    background:#000;
+    border-radius:6px;
+    overflow:hidden;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.04);
+  }
+
+  /* ---------- CROWD / STANDS ---------- */
+  #crowd{
+    position:absolute; inset:0 0 68% 0;
+    background:
+      repeating-linear-gradient(100deg, rgba(255,220,110,0.10) 0 3px, rgba(20,20,30,0.35) 3px 7px),
+      linear-gradient(180deg, #1a1d24 0%, #0e1015 100%);
+    filter: blur(1.5px) brightness(0.85);
+    transform: perspective(500px) rotateX(6deg) scaleY(1.08);
+    transform-origin: bottom;
+  }
+  #crowd::after{
+    content:"";
+    position:absolute; inset:0;
+    background: linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(4,10,6,0.95) 100%);
+  }
+  #advert{
+    position:absolute; left:0; right:0; bottom:29%;
+    height:5.5%;
+    background: repeating-linear-gradient(90deg, #0d1420 0 220px, #14213a 220px 440px);
+    display:flex; align-items:center;
+    overflow:hidden;
+    border-top:2px solid rgba(255,255,255,0.15);
+    border-bottom:2px solid rgba(0,0,0,0.5);
+  }
+  #advert span{
+    display:inline-block; white-space:nowrap;
+    font-weight:900; font-size:1.1vw; letter-spacing:0.15em;
+    color: rgba(255,255,255,0.5);
+    padding-left:4vw;
+    animation: scrollAd 22s linear infinite;
+  }
+  @keyframes scrollAd{ from{transform:translateX(0);} to{transform:translateX(-50%);} }
+
+  /* ---------- PITCH ---------- */
+  #pitch-wrap{
+    position:absolute; left:0; right:0; bottom:0; top:24%;
+    perspective: none;
+    overflow:hidden;
+  }
+  #pitch{
+    position:absolute; inset:0;
+    background: repeating-linear-gradient(90deg, var(--pitch-a) 0 6.5%, var(--pitch-b) 6.5% 13%);
+    transform: none;
+    box-shadow: inset 0 0 140px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(255,255,255,0.08);
+  }
+  #markings{
+    position:absolute; inset:0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.75) 2px, transparent 2px),
+      linear-gradient(90deg, rgba(255,255,255,0.75) 2px, transparent 2px);
+    background-size: 100% 100%, 100% 100%;
+    background-position: 0 0;
+  }
+  .line{ position:absolute; background:rgba(255,255,255,0.8); }
+  .box-left{ top:19%; bottom:19%; left:0; width:17%; border:2px solid rgba(255,255,255,0.82); border-left:none; background:rgba(255,255,255,0.03); }
+  .box-right{ top:19%; bottom:19%; right:0; width:17%; border:2px solid rgba(255,255,255,0.82); border-right:none; background:rgba(255,255,255,0.03); }
+  .six-left{ top:35%; bottom:35%; left:0; width:7%; border:2px solid rgba(255,255,255,0.82); border-left:none; }
+  .six-right{ top:35%; bottom:35%; right:0; width:7%; border:2px solid rgba(255,255,255,0.82); border-right:none; }
+  .halfway{ top:0; bottom:0; left:50%; width:2px; background:rgba(255,255,255,0.8); }
+  .centercircle{
+    left:50%; top:50%; width:14%; padding-bottom:14%;
+    border:2px solid rgba(255,255,255,0.82);
+    border-radius:50%;
+    transform:translate(-50%,-50%);
+    background:transparent;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 0 0 1px rgba(0,0,0,0.08);
+  }
+  .centerspot{
+    left:50%; top:50%; width:0.55%; aspect-ratio:1;
+    border-radius:50%; background:#fff; transform:translate(-50%,-50%);
+    box-shadow:0 0 0 1px rgba(0,0,0,0.18);
+  }
+  .penalty-spot{
+    position:absolute; top:50%; width:0.55%; aspect-ratio:1;
+    border-radius:50%; background:#fff; transform:translate(-50%,-50%);
+    box-shadow:0 0 0 1px rgba(0,0,0,0.15);
+  }
+  .penalty-spot.left{ left:11.8%; }
+  .penalty-spot.right{ right:11.8%; }
+  .penalty-arc{
+    position:absolute; top:50%; width:10%; height:18%;
+    border:2px solid rgba(255,255,255,0.72);
+    border-radius:50%; transform:translateY(-50%);
+    background:transparent;
+    clip-path: inset(0 42% 0 42%);
+  }
+  .penalty-arc.left{ left:16.9%; }
+  .penalty-arc.right{ right:16.9%; }
+  .goalframe{
+    position:absolute; top:50%; width:4.2%; height:18%;
+    transform:translateY(-50%);
+    pointer-events:none;
+  }
+  .goalframe.left{ left:-0.3%; }
+  .goalframe.right{ right:-0.3%; }
+  .goalframe .post{
+    position:absolute; background:linear-gradient(180deg, #ffffff 0%, #d9dee2 100%);
+    box-shadow:0 0 0 1px rgba(0,0,0,0.12);
+  }
+  .goalframe .post.crossbar{ left:11%; right:11%; top:0; height:9%; }
+  .goalframe .post.left-post{ left:11%; top:0; width:9%; height:100%; }
+  .goalframe .post.right-post{ right:11%; top:0; width:9%; height:100%; }
+  .goalframe .net{
+    position:absolute; left:17%; right:17%; top:9%; bottom:6%;
+    background:
+      linear-gradient(90deg, rgba(255,255,255,0.12) 1px, transparent 1px) 0 0 / 10px 100%,
+      linear-gradient(rgba(255,255,255,0.12) 1px, transparent 1px) 0 0 / 100% 10px,
+      rgba(255,255,255,0.05);
+    border:1px solid rgba(255,255,255,0.16);
+    box-shadow:inset 0 0 18px rgba(255,255,255,0.06);
+    opacity:0.9;
+  }
+  .goalframe.left .net{ border-left:none; }
+  .goalframe.right .net{ border-right:none; }
+  .goalframe.left::after,
+  .goalframe.right::after{
+    content:"";
+    position:absolute;
+    left:14%;
+    right:14%;
+    top:100%;
+    height:9%;
+    background:linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0));
+    filter: blur(1px);
+  }
+
+  .entity{
+    position:absolute;
+    width:4.2%;
+    aspect-ratio: 40/76;
+    transform:translate(-50%,-50%);
+    transition: left 1.8s cubic-bezier(.4,0,.2,1), top 1.8s cubic-bezier(.4,0,.2,1);
+    filter: drop-shadow(0 3px 6px rgba(0,0,0,0.55));
+  }
+  .entity.gk{ filter: drop-shadow(0 0 7px rgba(110,224,110,0.65)) drop-shadow(0 3px 5px rgba(0,0,0,0.5)); }
+  .entity svg{ width:100%; height:100%; overflow:visible; display:block; }
+  .entity.ball{ width:1%; aspect-ratio:1; background:radial-gradient(circle at 35% 30%, #fff, #cfcfcf 70%); border-radius:50%; border:1px solid rgba(0,0,0,0.4); box-shadow:0 3px 6px rgba(0,0,0,0.6); z-index:5;}
+  .chevron{
+    position:absolute; width:1.1%; padding-bottom:1.1%;
+    transform:translate(-50%,-160%);
+    transition: left 1.8s cubic-bezier(.4,0,.2,1), top 1.8s cubic-bezier(.4,0,.2,1);
+    z-index:6;
+  }
+  .chevron svg{ width:100%; height:100%; }
+
+  /* ---------- SCOREBOARD ---------- */
+  #scoreboard{
+    position:absolute; top:3.5%; left:2%;
+    display:flex; align-items:stretch;
+    height:6.8%;
+    border-radius: 4px;
+    overflow:hidden;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    font-weight:900;
+  }
+  #sb-badge{
+    width:5.2%; min-width:34px;
+    background: var(--navy);
+    display:flex; align-items:center; justify-content:center;
+    border-right:1px solid rgba(255,255,255,0.1);
+  }
+  #sb-clock{
+    background: var(--navy);
+    color:#fff;
+    display:flex; align-items:center;
+    padding:0 0.9vw;
+    font-size:1.15vw;
+    letter-spacing:0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .sb-team{
+    display:flex; align-items:center;
+    padding:0 0.9vw;
+    font-size:1.05vw;
+    letter-spacing:0.06em;
+  }
+  #sb-home{ background: var(--home-dark); color:#fff; }
+  #sb-away{ background:#3a2f10; color:#f5d78a; }
+  #sb-score{
+    background: var(--navy-2);
+    color:#fff;
+    display:flex; align-items:center; gap:0.4vw;
+    padding:0 0.7vw;
+    font-size:1.15vw;
+  }
+
+  /* ---------- BOTTOM PLAYER HUD ---------- */
+  .player-hud{
+    position:absolute; bottom:3.2%;
+    width:19%;
+    background: var(--glass);
+    border:1px solid var(--glass-border);
+    backdrop-filter: blur(6px);
+    border-radius:5px;
+    padding:0.5vw 0.7vw;
+    display:flex; flex-direction:column; gap:0.35vw;
+  }
+  #hud-left{ left:2%; }
+  #hud-right{ right:2%; align-items:flex-end; }
+  .hud-name-row{ display:flex; align-items:center; gap:0.5vw; font-weight:900; font-size:1.0vw; letter-spacing:0.03em; }
+  #hud-right .hud-name-row{ flex-direction:row-reverse; }
+  .crest{
+    width:1.6vw; height:1.6vw; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:0.55vw; font-weight:900;
+    flex-shrink:0;
+  }
+  .stambar-track{
+    width:100%; height:5px; border-radius:3px;
+    background:rgba(255,255,255,0.15);
+    overflow:hidden;
+  }
+  .stambar-fill{
+    height:100%;
+    background: linear-gradient(90deg, var(--teal), #fff);
+    transition: width 1.6s ease;
+  }
+  .hud-meta{ display:flex; align-items:center; gap:0.5vw; font-size:0.68vw; opacity:0.9; }
+  #hud-right .hud-meta{ flex-direction:row-reverse; }
+  .stars{ letter-spacing:1px; color:var(--gold); font-size:0.7vw; }
+  .boot{ width:0.9vw; height:0.9vw; opacity:0.85; }
+
+  /* ---------- PLAYER STATS DRAWER ---------- */
+  #stats-drawer{
+    position:absolute;
+    top:0; bottom:0; right:0;
+    width:22%;
+    z-index:200;
+    display:flex;
+    align-items:stretch;
+    /* closed: panel hidden, only tab peeks */
+    transform: translateX(calc(100% - 2.8vw));
+    transition: transform 0.38s cubic-bezier(.4,0,.2,1);
+  }
+  #stats-drawer.open{
+    transform: translateX(0);
+  }
+  /* pull-tab sits on the left edge of the drawer */
+  #drawer-tab{
+    position:absolute;
+    left:-2.6vw;
+    top:50%;
+    transform:translateY(-50%);
+    width:2.6vw;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:0.3vw;
+    padding:0.7vw 0.45vw;
+    background:rgba(5,18,12,0.82);
+    border:1px solid rgba(53,224,196,0.28);
+    border-right:none;
+    border-radius:6px 0 0 6px;
+    cursor:pointer;
+    backdrop-filter:blur(6px);
+    box-shadow:-4px 0 18px rgba(0,0,0,0.4);
+    user-select:none;
+    transition: background 0.2s;
+  }
+  #drawer-tab:hover{ background:rgba(12,32,22,0.94); }
+  #drawer-tab svg{ width:1.4vw; height:1.4vw; flex-shrink:0; }
+  #drawer-tab .tab-label{
+    font-size:0.5vw;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--teal);
+    writing-mode:vertical-rl;
+    text-orientation:mixed;
+    font-weight:900;
+  }
+  #drawer-tab .tab-arrow{
+    font-size:0.8vw;
+    color:rgba(255,255,255,0.5);
+    transition:transform 0.35s;
+  }
+  #stats-drawer.open #drawer-tab .tab-arrow{
+    transform: rotate(180deg);
+  }
+  #player-stats{
+    flex:1;
+    background: rgba(5, 18, 12, 0.92);
+    border-left:1px solid rgba(53,224,196,0.22);
+    padding:1vw 1vw 0.8vw;
+    backdrop-filter: blur(10px);
+    box-shadow:-8px 0 30px rgba(0,0,0,0.5);
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+  #player-stats .title{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:0.6vw;
+    margin-bottom:0.65vw;
+    padding-bottom:0.5vw;
+    border-bottom:1px solid rgba(53,224,196,0.18);
+    font-size:0.72vw;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:rgba(255,255,255,0.72);
+    flex-shrink:0;
+  }
+  #player-stats .title strong{
+    font-size:0.95vw;
+    color:var(--teal);
+    letter-spacing:0.04em;
+  }
+  .team-table{
+    display:flex;
+    flex-direction:column;
+    gap:0.55vw;
+    overflow-y:auto;
+    flex:1;
+    padding-right:0.15vw;
+  }
+  .team-table::-webkit-scrollbar{ width:4px; }
+  .team-table::-webkit-scrollbar-thumb{ background:rgba(53,224,196,0.25); border-radius:999px; }
+  .player-row{
+    display:grid;
+    grid-template-columns:1fr auto auto auto;
+    gap:0.35vw;
+    align-items:center;
+    font-size:0.62vw;
+    padding:0.45vw 0.55vw;
+    border-radius:5px;
+    background:rgba(255,255,255,0.05);
+    border:1px solid rgba(255,255,255,0.05);
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .player-row.selected{ background:rgba(53,224,196,0.12); border-color:rgba(53,224,196,0.35); }
+  .player-row .name{ color:#fff; font-weight:900; }
+  .player-row .meta{ color:rgba(255,255,255,0.62); }
+  .player-row .value{ color:#fff; font-weight:900; text-align:right; font-variant-numeric:tabular-nums; }
+  .player-row .speed-bar{
+    grid-column:1 / -1;
+    height:8px;
+    border-radius:999px;
+    overflow:hidden;
+    background:rgba(255,255,255,0.12);
+    margin-top:0.15vw;
+  }
+  .player-row .speed-bar > span{
+    display:block;
+    height:100%;
+    background:linear-gradient(90deg, var(--teal), #a8fff2);
+  }
+
+  /* ---------- RADAR ---------- */
+  #radar{
+    position:absolute; bottom:2.5%; left:50%; transform:translateX(-50%);
+    width:27%; aspect-ratio: 220/72;
+    background: rgba(4,14,8,0.72);
+    border:1px solid var(--glass-border);
+    border-radius:4px;
+    backdrop-filter: blur(4px);
+  }
+  #radar .r-line{ position:absolute; background:rgba(255,255,255,0.35); }
+  #radar .r-mid{ top:0; bottom:0; left:50%; width:1px; }
+  #radar .r-circle{ left:50%; top:50%; width:17%; padding-bottom:17%; border:1px solid rgba(255,255,255,0.35); border-radius:50%; transform:translate(-50%,-50%); }
+  #radar .r-box-top{ top:24%; bottom:24%; left:0; width:11%; border:1px solid rgba(255,255,255,0.35); border-left:none; }
+  #radar .r-box-bottom{ top:24%; bottom:24%; right:0; width:11%; border:1px solid rgba(255,255,255,0.35); border-right:none; }
+  .r-dot{
+    position:absolute; width:3.5%; padding-bottom:3.5%;
+    transform:translate(-50%,-50%);
+    transition: left 1.8s cubic-bezier(.4,0,.2,1), top 1.8s cubic-bezier(.4,0,.2,1);
+  }
+  .r-dot.home{ background:var(--home); border-radius:50%; border:1px solid var(--home-dark); }
+  .r-dot.away{
+    background:transparent;
+    border-top:6.5px solid transparent; border-bottom:6.5px solid transparent;
+    border-right:7px solid var(--away);
+    width:0; padding-bottom:0; height:0;
+  }
+  .r-dot.ball{ background:#ffe066; border-radius:50%; width:2.2%; padding-bottom:2.2%; box-shadow:0 0 4px #ffe066; }
+
+  #hint{
+    position:absolute; top:3.5%; right:2%;
+    font-size:0.62vw; letter-spacing:0.06em; color:rgba(255,255,255,0.55);
+    text-align:right; max-width:22%;
+    background:var(--glass); border:1px solid var(--glass-border); border-radius:4px;
+    padding:0.35vw 0.6vw; backdrop-filter: blur(4px);
+  }
+
+  /* ---- PLAYER PROFILE PANEL INTERNALS ---- */
+  #team-table{ display:flex; flex-direction:column; gap:0.4vw; overflow-y:auto; flex:1; padding-right:0.1vw; }
+  #team-table::-webkit-scrollbar{ width:3px; }
+  #team-table::-webkit-scrollbar-thumb{ background:rgba(53,224,196,0.25); border-radius:999px; }
+
+  /* player header */
+  .ps-head{ display:flex; align-items:center; gap:0.5vw; padding:0.3vw 0; flex-shrink:0; }
+  .ps-kit{ width:2vw; height:2vw; border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:0.55vw; font-weight:900; flex-shrink:0; }
+  .ps-kit.home{ background:var(--home); color:var(--home-dark); }
+  .ps-kit.away{ background:var(--away); color:var(--away-dark); }
+  .ps-kit.gk{   background:#6ee06e; color:#0a2a0a; }
+  .ps-info{ flex:1; min-width:0; }
+  .ps-pname{ font-size:0.68vw; font-weight:900; color:#fff; }
+  .ps-club{ font-size:0.5vw; color:rgba(255,255,255,0.45); letter-spacing:0.1em; text-transform:uppercase; }
+  .ps-ovr-badge{ text-align:right; font-size:1.5vw; font-weight:900; line-height:1; flex-shrink:0; }
+  .ps-ovr-badge span{ display:block; font-size:0.42vw; letter-spacing:0.14em; color:rgba(255,255,255,0.4); font-weight:700; }
+
+  /* radar */
+  .ps-radar{ flex-shrink:0; padding:0.1vw 0.5vw; }
+
+  /* skill bars */
+  .ps-sk{ display:flex; flex-direction:column; gap:0.22vw; flex-shrink:0; }
+  .sk-row{ display:flex; align-items:center; gap:0.3vw; }
+  .sk-lbl{ width:2vw; font-size:0.48vw; font-weight:900; letter-spacing:0.08em; color:rgba(255,255,255,0.55); flex-shrink:0; }
+  .sk-track{ flex:1; height:4px; background:rgba(255,255,255,0.1); border-radius:999px; overflow:hidden; }
+  .sk-fill{ height:100%; border-radius:999px; transition:width 0.5s ease; }
+  .sk-val{ width:1.6vw; font-size:0.52vw; font-weight:900; text-align:right; flex-shrink:0; }
+
+  /* match stats row */
+  .ps-match{ display:flex; gap:0.4vw; flex-shrink:0; padding:0.35vw 0; border-top:1px solid rgba(255,255,255,0.07); border-bottom:1px solid rgba(255,255,255,0.07); margin-top:0.2vw; }
+  .ps-mitem{ display:flex; flex-direction:column; align-items:center; flex:1; }
+  .ps-mitem b{ font-size:1vw; font-weight:900; color:#fff; }
+  .ps-mitem span{ font-size:0.42vw; letter-spacing:0.1em; color:rgba(255,255,255,0.35); }
+
+  /* squad list */
+  .sq-title{ font-size:0.48vw; letter-spacing:0.16em; color:rgba(255,255,255,0.28); margin-top:0.25vw; flex-shrink:0; }
+  .sq-list{ display:flex; flex-direction:column; gap:0.18vw; overflow-y:auto; flex:1; }
+  .sq-list::-webkit-scrollbar{ width:3px; }
+  .sq-list::-webkit-scrollbar-thumb{ background:rgba(53,224,196,0.2); border-radius:999px; }
+  .sq-row{ display:flex; align-items:center; gap:0.3vw; padding:0.28vw 0.4vw; border-radius:4px; border:1px solid transparent; cursor:pointer; transition:background 0.15s,border-color 0.15s; }
+  .sq-row:hover{ background:rgba(255,255,255,0.05); }
+  .sq-row.sq-sel{ background:rgba(53,224,196,0.1); border-color:rgba(53,224,196,0.3); }
+  .sq-num{ font-size:0.52vw; font-weight:900; color:#fff; width:1.6vw; flex-shrink:0; }
+  .sq-pos{ font-size:0.45vw; color:rgba(255,255,255,0.4); width:2.2vw; flex-shrink:0; letter-spacing:0.06em; }
+  .sq-bar{ flex:1; height:4px; background:rgba(255,255,255,0.08); border-radius:999px; overflow:hidden; }
+  .sq-ovr{ font-size:0.52vw; font-weight:900; width:1.6vw; text-align:right; flex-shrink:0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="broadcast">
+
+    <div id="crowd"></div>
+    <div id="advert"><span>CIRCUIT FOUNDATION for the game &nbsp;&nbsp;&nbsp; CIRCUIT FOUNDATION for the game &nbsp;&nbsp;&nbsp; CIRCUIT FOUNDATION for the game &nbsp;&nbsp;&nbsp; CIRCUIT FOUNDATION for the game &nbsp;&nbsp;&nbsp;</span></div>
+
+    <div id="pitch-wrap">
+      <div id="pitch">
+        <div id="markings">
+          <div class="line box-left"></div>
+          <div class="line box-right"></div>
+          <div class="line six-left"></div>
+          <div class="line six-right"></div>
+          <div class="line halfway"></div>
+          <div class="line centercircle"></div>
+          <div class="line centerspot"></div>
+          <div class="penalty-spot left"></div>
+          <div class="penalty-spot right"></div>
+          <div class="penalty-arc left"></div>
+          <div class="penalty-arc right"></div>
+          <div class="goalframe left">
+            <div class="post left-post"></div>
+            <div class="post right-post"></div>
+            <div class="post crossbar"></div>
+            <div class="net"></div>
+          </div>
+          <div class="goalframe right">
+            <div class="post left-post"></div>
+            <div class="post right-post"></div>
+            <div class="post crossbar"></div>
+            <div class="net"></div>
+          </div>
+        </div>
+        <div id="entities"></div>
+      </div>
+    </div>
+
+    <div id="scoreboard">
+      <div id="sb-badge">
+        <svg width="60%" height="60%" viewBox="0 0 24 24">
+          <polygon points="12,2 14.7,9 22,9 16,13.5 18.2,21 12,16.7 5.8,21 8,13.5 2,9 9.3,9"
+            fill="#f5d78a" stroke="#0c1e3d" stroke-width="0.5"/>
+        </svg>
+      </div>
+      <div id="sb-clock" id-time>34:12</div>
+      <div class="sb-team" id="sb-home">AZR</div>
+      <div id="sb-score"><span id="score-home">1</span><span>-</span><span id="score-away">0</span></div>
+      <div class="sb-team" id="sb-away">KVN</div>
+    </div>
+
+    <div id="hint">CLICK THE PITCH TO SEND THE NEAREST PLAYER THERE</div>
+
+    <div id="hud-left" class="player-hud">
+      <div class="hud-name-row">
+        <div class="crest" style="background:var(--home); color:var(--home-dark);">AZ</div>
+        <span>10 SOLANO</span>
+      </div>
+      <div class="stambar-track"><div class="stambar-fill" id="stam-left" style="width:82%;"></div></div>
+      <div class="hud-meta">
+        <span class="stars">&#9733;&#9733;&#9733;&#9733;&#9734;</span>
+        <svg class="boot" viewBox="0 0 24 24" fill="none" stroke="#eef3f0" stroke-width="1.5"><path d="M4 16l2-8 4-2 3 3 5 1 3 3v3H4z"/></svg>
+      </div>
+    </div>
+
+    <div id="hud-right" class="player-hud">
+      <div class="hud-name-row">
+        <span>17 DRAKOV</span>
+        <div class="crest" style="background:var(--away); color:var(--away-dark);">KV</div>
+      </div>
+      <div class="stambar-track"><div class="stambar-fill" id="stam-right" style="width:64%;"></div></div>
+      <div class="hud-meta">
+        <span class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+        <svg class="boot" viewBox="0 0 24 24" fill="none" stroke="#eef3f0" stroke-width="1.5"><path d="M4 16l2-8 4-2 3 3 5 1 3 3v3H4z"/></svg>
+      </div>
+    </div>
+
+
+
+    <div id="radar">
+      <div class="r-line r-mid"></div>
+      <div class="r-line r-circle"></div>
+      <div class="r-line r-box-top"></div>
+      <div class="r-line r-box-bottom"></div>
+      <div id="radar-dots"></div>
+    </div>
+
+    <!-- Swipe-in Player Profile Drawer -->
+    <div id="stats-drawer">
+      <div id="drawer-tab" title="Player Profile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--teal)" stroke-width="1.6">
+          <path d="M9 3H15M9 3L4 6L6 9L9 8V21H15V8L18 9L20 6L15 3" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+        <span class="tab-label">Profile</span>
+        <span class="tab-arrow">&#8249;</span>
+      </div>
+      <div id="player-stats">
+        <div class="title">
+          <span>Player Profile</span>
+          <strong id="stat-player-name">#10 HOME</strong>
+        </div>
+        <div class="team-table" id="team-table"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ---------- DATA MODEL (single source of truth) ----------
+const players = [
+  // HOME team (AZR) — sky blue
+  {id:'h1', team:'home', num:1,  pos:'GK',  x:4,  y:50, goals:0, passes:0, gk:true,
+   sk:{DIV:77,HAN:75,KIC:65,REF:78,POS:72,SPD:55}},
+  {id:'h2', team:'home', num:4,  pos:'CB',  x:30, y:78, goals:0, passes:0,
+   sk:{SPD:71,SHO:52,PAS:68,DRI:62,DEF:82,PHY:79}},
+  {id:'h3', team:'home', num:5,  pos:'CB',  x:70, y:78, goals:0, passes:0,
+   sk:{SPD:69,SHO:50,PAS:66,DRI:60,DEF:80,PHY:77}},
+  {id:'h4', team:'home', num:2,  pos:'LB',  x:16, y:68, goals:0, passes:0,
+   sk:{SPD:74,SHO:58,PAS:72,DRI:68,DEF:75,PHY:70}},
+  {id:'h5', team:'home', num:6,  pos:'CDM', x:50, y:70, goals:0, passes:0,
+   sk:{SPD:77,SHO:62,PAS:78,DRI:70,DEF:76,PHY:73}},
+  {id:'h6', team:'home', num:3,  pos:'RB',  x:84, y:68, goals:0, passes:0,
+   sk:{SPD:72,SHO:56,PAS:70,DRI:65,DEF:74,PHY:68}},
+  {id:'h7', team:'home', num:8,  pos:'CM',  x:35, y:52, goals:0, passes:0,
+   sk:{SPD:80,SHO:72,PAS:82,DRI:77,DEF:65,PHY:72}},
+  {id:'h8', team:'home', num:6,  pos:'CM',  x:65, y:52, goals:0, passes:0,
+   sk:{SPD:78,SHO:70,PAS:80,DRI:75,DEF:63,PHY:70}},
+  {id:'h9', team:'home', num:7,  pos:'LW',  x:20, y:38, goals:0, passes:0,
+   sk:{SPD:86,SHO:78,PAS:74,DRI:85,DEF:45,PHY:65}},
+  {id:'h10',team:'home', num:10, pos:'CAM', x:50, y:40, goals:0, passes:0, active:true,
+   sk:{SPD:90,SHO:85,PAS:90,DRI:92,DEF:40,PHY:68}},
+  {id:'h11',team:'home', num:9,  pos:'ST',  x:78, y:34, goals:0, passes:0,
+   sk:{SPD:84,SHO:89,PAS:70,DRI:82,DEF:38,PHY:78}},
+  // AWAY team (KVN) — white
+  {id:'a1', team:'away', num:1,  pos:'GK',  x:96, y:50, goals:0, passes:0, gk:true,
+   sk:{DIV:80,HAN:78,KIC:68,REF:82,POS:76,SPD:58}},
+  {id:'a2', team:'away', num:4,  pos:'CB',  x:34, y:20, goals:0, passes:0,
+   sk:{SPD:68,SHO:48,PAS:65,DRI:58,DEF:84,PHY:82}},
+  {id:'a3', team:'away', num:5,  pos:'CB',  x:66, y:20, goals:0, passes:0,
+   sk:{SPD:66,SHO:46,PAS:63,DRI:56,DEF:82,PHY:80}},
+  {id:'a4', team:'away', num:2,  pos:'LB',  x:18, y:26, goals:0, passes:0,
+   sk:{SPD:73,SHO:55,PAS:70,DRI:66,DEF:76,PHY:69}},
+  {id:'a5', team:'away', num:3,  pos:'RB',  x:82, y:26, goals:0, passes:0,
+   sk:{SPD:72,SHO:53,PAS:68,DRI:64,DEF:75,PHY:68}},
+  {id:'a6', team:'away', num:6,  pos:'CDM', x:50, y:30, goals:0, passes:0,
+   sk:{SPD:70,SHO:60,PAS:76,DRI:68,DEF:78,PHY:75}},
+  {id:'a7', team:'away', num:8,  pos:'CM',  x:32, y:44, goals:0, passes:0,
+   sk:{SPD:79,SHO:68,PAS:80,DRI:74,DEF:62,PHY:71}},
+  {id:'a8', team:'away', num:17, pos:'CAM', x:68, y:46, goals:0, passes:0, active:true,
+   sk:{SPD:88,SHO:82,PAS:86,DRI:89,DEF:42,PHY:65}},
+  {id:'a9', team:'away', num:11, pos:'LW',  x:24, y:56, goals:0, passes:0,
+   sk:{SPD:82,SHO:76,PAS:72,DRI:83,DEF:43,PHY:63}},
+  {id:'a10',team:'away', num:7,  pos:'RW',  x:76, y:56, goals:0, passes:0,
+   sk:{SPD:85,SHO:80,PAS:71,DRI:86,DEF:41,PHY:62}},
+  {id:'a11',team:'away', num:9,  pos:'ST',  x:50, y:60, goals:0, passes:0,
+   sk:{SPD:83,SHO:91,PAS:68,DRI:84,DEF:35,PHY:80}},
+];
+let ball = {x:52, y:44};
+let selectedPlayerId = 'h10';
+
+// ---------- BUILD DOM ----------
+const entitiesEl = document.getElementById('entities');
+const radarDotsEl = document.getElementById('radar-dots');
+const nodeMap = {};
+const radarMap = {};
+
+// ---- REALISTIC SVG PLAYER FIGURE ----
+function playerSVG(p){
+  const skins=['#f5c8a0','#ebb882','#d49060','#c07840','#8b5c38','#5c381e'];
+  const skinD=['#d4a070','#c8905a','#b47040','#9a5c28','#6b3e1e','#3c2010'];
+  const hairC=['#1a0d08','#2c1a10','#5c3418','#8b6918','#d4a820','#111111','#c89050'];
+  const seed=p.num*7+(p.id.charCodeAt(1)||0);
+  const si=seed%skins.length;
+  const skin=skins[si], skinDark=skinD[si], hair=hairC[(seed+3)%hairC.length];
+  let kC,kD,kL,shC,shD,skC,bC,bD;
+  if(p.gk){
+    kC='#6ee06e';kD='#3ab53a';kL='#9af09a';shC='#1e5c1e';shD='#0a3a0a';skC='#4cae4c';bC='#1a1e24';bD='#2c3340';
+  } else if(p.team==='home'){
+    kC='#4fa8e8';kD='#1d5a94';kL='#88ccf8';shC='#0d3560';shD='#071e3c';skC='#daeeff';bC='#b01818';bD='#780f0f';
+  } else {
+    kC='#ece7db';kD='#2b2b2b';kL='#ffffff';shC='#1a1a1a';shD='#0a0a0a';skC='#e0dcd4';bC='#1230a0';bD='#0a1e70';
+  }
+  const nClr=(!p.gk&&p.team==='away')?'#222':'#fff';
+  const id=p.id;
+  const hs=seed%3;
+  const hairShape=hs===0
+    ?`<ellipse cx="20" cy="5.5" rx="8.5" ry="5.8" fill="${hair}"/>
+      <path d="M11.5,9.5 Q13,0.5 20,0 Q27,0.5 28.5,9.5" fill="${hair}"/>
+      <path d="M13,7 Q15,3 18,4 M22,4 Q25,3 27,7" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="0.8"/>`
+    :hs===1
+    ?`<ellipse cx="20" cy="5" rx="8.5" ry="5.2" fill="${hair}"/>
+      <path d="M12,9 L13,3.5 L16,6.5 L19,0.5 L22,6.5 L25,3.5 L28,9" fill="${hair}" stroke="${hair}" stroke-width="0.5" stroke-linejoin="round"/>
+      <path d="M14,5 L17,7 M20,2 L20,5 M23,5 L26,7" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="0.7"/>`
+    :`<ellipse cx="20" cy="5.5" rx="8.5" ry="6.2" fill="${hair}"/>
+      <path d="M11.5,10.5 Q8.5,5.5 11.5,1.5 Q15,-1 20,0 Q25,-1 28.5,1.5 Q31.5,5.5 28.5,10.5" fill="${hair}"/>
+      <path d="M13,8 Q14,4 17,5 M23,5 Q26,4 27,8" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="0.8"/>`;
+
+  return `<svg viewBox="0 0 40 78" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;overflow:visible">
+<defs>
+  <radialGradient id="sg${id}" cx="42%" cy="35%" r="60%">
+    <stop offset="0%" stop-color="${skin}"/>
+    <stop offset="100%" stop-color="${skinDark}"/>
+  </radialGradient>
+  <linearGradient id="jg${id}" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0%" stop-color="${kL}" stop-opacity="0.22"/>
+    <stop offset="35%" stop-color="${kL}" stop-opacity="0.06"/>
+    <stop offset="100%" stop-color="${kD}" stop-opacity="0.18"/>
+  </linearGradient>
+  <linearGradient id="sg2${id}" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="${shC}"/>
+    <stop offset="100%" stop-color="${shD}"/>
+  </linearGradient>
+  <linearGradient id="bg${id}" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="${bC}"/>
+    <stop offset="100%" stop-color="${bD}"/>
+  </linearGradient>
+  <linearGradient id="lg${id}" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="${skin}"/>
+    <stop offset="100%" stop-color="${skinDark}"/>
+  </linearGradient>
+  <linearGradient id="cg${id}" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="${skC}"/>
+    <stop offset="80%" stop-color="${skC}" stop-opacity="0.85"/>
+  </linearGradient>
+</defs>
+
+<!-- Ground shadow -->
+<ellipse cx="20" cy="76.5" rx="10" ry="2" fill="rgba(0,0,0,0.22)"/>
+
+<!-- === BOOTS === -->
+<!-- Left boot sole -->
+<ellipse cx="13.5" cy="72" rx="5.5" ry="2.2" fill="${bD}" transform="rotate(-12,13.5,72)"/>
+<!-- Left boot upper -->
+<ellipse cx="13.5" cy="70" rx="5.5" ry="2.6" fill="url(#bg${id})" transform="rotate(-12,13.5,70)"/>
+<!-- Left boot laces -->
+<line x1="10.5" y1="69.5" x2="14" y2="68.2" stroke="rgba(255,255,255,0.5)" stroke-width="0.7" transform="rotate(-12,12,69)"/>
+<line x1="11" y1="70.5" x2="14.5" y2="69.2" stroke="rgba(255,255,255,0.35)" stroke-width="0.5" transform="rotate(-12,12.5,70)"/>
+<!-- Left boot shine -->
+<ellipse cx="11.8" cy="68.5" rx="2" ry="0.9" fill="rgba(255,255,255,0.3)" transform="rotate(-12,11.8,68.5)"/>
+
+<!-- Right boot sole -->
+<ellipse cx="26.5" cy="72" rx="5.5" ry="2.2" fill="${bD}" transform="rotate(12,26.5,72)"/>
+<!-- Right boot upper -->
+<ellipse cx="26.5" cy="70" rx="5.5" ry="2.6" fill="url(#bg${id})" transform="rotate(12,26.5,70)"/>
+<line x1="25.5" y1="69.5" x2="29" y2="68.2" stroke="rgba(255,255,255,0.5)" stroke-width="0.7" transform="rotate(12,27.5,69)"/>
+<line x1="25" y1="70.5" x2="28.5" y2="69.2" stroke="rgba(255,255,255,0.35)" stroke-width="0.5" transform="rotate(12,26.5,70)"/>
+<ellipse cx="28.2" cy="68.5" rx="2" ry="0.9" fill="rgba(255,255,255,0.3)" transform="rotate(12,28.2,68.5)"/>
+
+<!-- === SOCKS === -->
+<!-- Left sock -->
+<rect x="10" y="53" width="7" height="18" rx="3.2" fill="url(#cg${id})"/>
+<rect x="10" y="55.5" width="7" height="2.2" fill="${kD}" opacity="0.7" rx="1"/>
+<rect x="10" y="58.2" width="7" height="1" fill="${kC}" opacity="0.5" rx="0.5"/>
+<!-- Right sock -->
+<rect x="23" y="53" width="7" height="18" rx="3.2" fill="url(#cg${id})"/>
+<rect x="23" y="55.5" width="7" height="2.2" fill="${kD}" opacity="0.7" rx="1"/>
+<rect x="23" y="58.2" width="7" height="1" fill="${kC}" opacity="0.5" rx="0.5"/>
+
+<!-- Shin guards -->
+<rect x="11.5" y="57.5" width="4.5" height="9" rx="2.5" fill="rgba(255,255,255,0.22)"/>
+<rect x="24" y="57.5" width="4.5" height="9" rx="2.5" fill="rgba(255,255,255,0.22)"/>
+
+<!-- === LEGS (thighs) === -->
+<!-- Left thigh -->
+<path d="M11,38 Q10,46 10.5,53 L17,53 Q17,46 16,38 Z" fill="url(#lg${id})"/>
+<!-- Right thigh -->
+<path d="M24,38 Q23,46 23,53 L29.5,53 Q29.5,46 29,38 Z" fill="url(#lg${id})"/>
+<!-- Thigh muscle highlight -->
+<path d="M12,40 Q11.5,46 12,50" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M28,40 Q28.5,46 28,50" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.2" stroke-linecap="round"/>
+
+<!-- === SHORTS === -->
+<path d="M9.5,29 Q9,36 11,38 L16,38 L20,35.5 L24,38 L29,38 Q31,36 30.5,29 Z" fill="url(#sg2${id})"/>
+<!-- Shorts highlight -->
+<path d="M9.5,29 Q9.2,33 10.5,36 L13,36 L12,29 Z" fill="rgba(255,255,255,0.07)"/>
+<!-- Shorts seam -->
+<line x1="20" y1="29.5" x2="20" y2="37" stroke="rgba(255,255,255,0.1)" stroke-width="0.8"/>
+
+<!-- === JERSEY === -->
+<!-- Left sleeve -->
+<path d="M9.5,17 L5,30 Q4.5,33 7,33 L10,32 L14,19 Z" fill="${kC}"/>
+<path d="M5.5,30 Q4.5,33 7,33 L10,32 L10.5,29" fill="${skin}"/>
+<!-- Right sleeve -->
+<path d="M30.5,17 L35,30 Q35.5,33 33,33 L30,32 L26,19 Z" fill="${kC}"/>
+<path d="M34.5,30 Q35.5,33 33,33 L30,32 L29.5,29" fill="${skin}"/>
+<!-- Jersey body -->
+<path d="M9.5,17 L14,19 L14,29.5 L26,29.5 L26,19 L30.5,17 Q29,13 26,12 L23,14 L20,13 L17,14 L14,12 Q11,13 9.5,17 Z" fill="${kC}"/>
+<!-- Jersey shading overlay -->
+<path d="M9.5,17 L14,19 L14,29.5 L26,29.5 L26,19 L30.5,17 Q29,13 26,12 L23,14 L20,13 L17,14 L14,12 Q11,13 9.5,17 Z" fill="url(#jg${id})"/>
+<!-- Collar V-neck -->
+<path d="M16.5,12 Q20,17 23.5,12" fill="none" stroke="${kD}" stroke-width="1.8" stroke-linecap="round"/>
+<!-- Kit number -->
+<text x="20" y="27" text-anchor="middle" font-size="7.5" font-weight="900" font-family="Arial Narrow,Arial,sans-serif" fill="${nClr}" opacity="0.92" letter-spacing="-0.5">${p.num}</text>
+
+<!-- === NECK === -->
+<path d="M17.5,10 L17,14.5 Q20,16 23,14.5 L22.5,10 Z" fill="url(#sg${id})"/>
+
+<!-- === HEAD === -->
+<!-- Ears -->
+<ellipse cx="11.5" cy="12" rx="2.2" ry="3" fill="url(#sg${id})"/>
+<ellipse cx="28.5" cy="12" rx="2.2" ry="3" fill="url(#sg${id})"/>
+<!-- Inner ear -->
+<ellipse cx="11.8" cy="12" rx="1" ry="1.8" fill="${skinDark}" opacity="0.35"/>
+<ellipse cx="28.2" cy="12" rx="1" ry="1.8" fill="${skinDark}" opacity="0.35"/>
+<!-- Head base -->
+<ellipse cx="20" cy="11" rx="9" ry="10" fill="url(#sg${id})"/>
+<!-- Cheekbone shading -->
+<ellipse cx="14" cy="14" rx="3" ry="2" fill="${skinDark}" opacity="0.15"/>
+<ellipse cx="26" cy="14" rx="3" ry="2" fill="${skinDark}" opacity="0.15"/>
+<!-- Jaw shadow -->
+<path d="M13,17 Q20,21 27,17" fill="none" stroke="${skinDark}" stroke-width="1.2" stroke-linecap="round" opacity="0.3"/>
+
+<!-- === HAIR === -->
+${hairShape}
+
+<!-- === FACE === -->
+<!-- Eyebrows -->
+<path d="M14.8,10.5 Q16.8,9.2 18.5,10.2" fill="none" stroke="${hair}" stroke-width="1.1" stroke-linecap="round"/>
+<path d="M21.5,10.2 Q23.2,9.2 25.2,10.5" fill="none" stroke="${hair}" stroke-width="1.1" stroke-linecap="round"/>
+<!-- Eye sockets -->
+<ellipse cx="17" cy="12.2" rx="2.1" ry="1.7" fill="rgba(255,255,255,0.95)"/>
+<ellipse cx="23" cy="12.2" rx="2.1" ry="1.7" fill="rgba(255,255,255,0.95)"/>
+<!-- Iris -->
+<circle cx="17.3" cy="12.3" r="1.05" fill="#2a1808"/>
+<circle cx="23.3" cy="12.3" r="1.05" fill="#2a1808"/>
+<!-- Pupil -->
+<circle cx="17.4" cy="12.4" r="0.5" fill="#080808"/>
+<circle cx="23.4" cy="12.4" r="0.5" fill="#080808"/>
+<!-- Eye shine -->
+<circle cx="17.6" cy="11.9" r="0.35" fill="rgba(255,255,255,0.9)"/>
+<circle cx="23.6" cy="11.9" r="0.35" fill="rgba(255,255,255,0.9)"/>
+<!-- Eye lid line -->
+<path d="M15.2,11.2 Q17,10.2 19,11.5" fill="none" stroke="${skinDark}" stroke-width="0.55" opacity="0.5"/>
+<path d="M21.2,11.5 Q23,10.2 24.8,11.2" fill="none" stroke="${skinDark}" stroke-width="0.55" opacity="0.5"/>
+<!-- Nose bridge -->
+<path d="M19.5,13 L19.2,15.2 Q20,16 20.8,15.2 L20.5,13" fill="none" stroke="${skinDark}" stroke-width="0.8" opacity="0.35" stroke-linecap="round"/>
+<!-- Nostrils -->
+<ellipse cx="18.8" cy="15.5" rx="0.9" ry="0.55" fill="${skinDark}" opacity="0.3"/>
+<ellipse cx="21.2" cy="15.5" rx="0.9" ry="0.55" fill="${skinDark}" opacity="0.3"/>
+<!-- Mouth -->
+<path d="M17.5,17.5 Q20,18.8 22.5,17.5" fill="none" stroke="${skinDark}" stroke-width="0.85" stroke-linecap="round" opacity="0.55"/>
+<!-- Lower lip -->
+<path d="M18.5,18.2 Q20,19 21.5,18.2" fill="none" stroke="${skinDark}" stroke-width="0.6" stroke-linecap="round" opacity="0.3"/>
+</svg>`;
+}
+
+players.forEach(p => {
+  const el = document.createElement('div');
+  el.className = 'entity ' + p.team + (p.gk ? ' gk' : '');
+  el.style.left = p.x + '%';
+  el.style.top = p.y + '%';
+  el.innerHTML = playerSVG(p);
+  entitiesEl.appendChild(el);
+  nodeMap[p.id] = el;
+
+  const rd = document.createElement('div');
+  rd.className = 'r-dot ' + p.team;
+  rd.style.left = p.x + '%';
+  rd.style.top = (100 - p.y) + '%'; // radar oriented with home attacking up
+  radarDotsEl.appendChild(rd);
+  radarMap[p.id] = rd;
+});
+
+const ballEl = document.createElement('div');
+ballEl.className = 'entity ball';
+ballEl.style.left = ball.x + '%';
+ballEl.style.top = ball.y + '%';
+entitiesEl.appendChild(ballEl);
+
+const ballRadar = document.createElement('div');
+ballRadar.className = 'r-dot ball';
+ballRadar.style.left = ball.x + '%';
+ballRadar.style.top = (100-ball.y) + '%';
+radarDotsEl.appendChild(ballRadar);
+
+// player-stats is now inside the swipe drawer
+
+// chevron indicator above the active home player
+const chevron = document.createElement('div');
+chevron.className = 'chevron';
+chevron.innerHTML = '<svg viewBox="0 0 24 24"><polygon points="2,2 22,2 12,18" fill="#e23c3c" stroke="#7a1010" stroke-width="1"/></svg>';
+entitiesEl.appendChild(chevron);
+
+function render(){
+  players.forEach(p => {
+    nodeMap[p.id].style.left = p.x + '%';
+    nodeMap[p.id].style.top = p.y + '%';
+    radarMap[p.id].style.left = p.x + '%';
+    radarMap[p.id].style.top = (100 - p.y) + '%';
+  });
+  ballEl.style.left = ball.x + '%';
+  ballEl.style.top = ball.y + '%';
+  ballRadar.style.left = ball.x + '%';
+  ballRadar.style.top = (100-ball.y) + '%';
+
+  const active = players.find(p => p.id === 'h10');
+  chevron.style.left = active.x + '%';
+  chevron.style.top = active.y + '%';
+
+  updatePlayerStatsPanel();
+}
+render();
+
+// ---------- DRAWER TOGGLE ----------
+const statsDrawer = document.getElementById('stats-drawer');
+document.getElementById('drawer-tab').addEventListener('click', () => {
+  statsDrawer.classList.toggle('open');
+});
+
+function skColor(v){ return v>=85?'#35e0c4':v>=70?'#8bdfd1':v>=55?'#f5b942':'#e06060'; }
+function getOVR(p){ const v=Object.values(p.sk); return Math.round(v.reduce((a,b)=>a+b,0)/v.length); }
+
+function radarSVG(sk){
+  const keys=Object.keys(sk), vals=Object.values(sk), n=keys.length;
+  const cx=55,cy=55,r=36, a0=-Math.PI/2, step=(2*Math.PI)/n;
+  let s='';
+  // grid
+  [.25,.5,.75,1].forEach(sc=>{
+    const pts=keys.map((_,i)=>`${cx+sc*r*Math.cos(a0+i*step)},${cy+sc*r*Math.sin(a0+i*step)}`).join(' ');
+    s+=`<polygon points="${pts}" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="0.8"/>`;
+  });
+  // axes
+  keys.forEach((_,i)=>{ const a=a0+i*step; s+=`<line x1="${cx}" y1="${cy}" x2="${cx+r*Math.cos(a)}" y2="${cy+r*Math.sin(a)}" stroke="rgba(255,255,255,0.12)" stroke-width="0.8"/>`; });
+  // stat polygon
+  const spts=vals.map((v,i)=>{ const sc=v/100,a=a0+i*step; return `${cx+sc*r*Math.cos(a)},${cy+sc*r*Math.sin(a)}`; }).join(' ');
+  s+=`<polygon points="${spts}" fill="rgba(53,224,196,0.18)" stroke="#35e0c4" stroke-width="1.5"/>`;
+  // dots + labels
+  vals.forEach((v,i)=>{ const sc=v/100,a=a0+i*step,px=cx+sc*r*Math.cos(a),py=cy+sc*r*Math.sin(a); s+=`<circle cx="${px}" cy="${py}" r="2" fill="${skColor(v)}"/>`; });
+  keys.forEach((k,i)=>{ const a=a0+i*step,lx=cx+(r+13)*Math.cos(a),ly=cy+(r+13)*Math.sin(a); s+=`<text x="${lx}" y="${ly}" fill="rgba(255,255,255,0.7)" font-size="7" font-weight="bold" text-anchor="middle" dominant-baseline="middle">${k}</text>`; });
+  return `<svg viewBox="0 0 110 110" width="100%">${s}</svg>`;
+}
+
+function updatePlayerStatsPanel(){
+  const player = players.find(p => p.id === selectedPlayerId);
+  if (!player) return;
+  const ovr = getOVR(player);
+  document.getElementById('stat-player-name').textContent = `#${player.num} ${player.team==='home'?'HOME':'AWAY'}`;
+
+  const statBars = Object.entries(player.sk).map(([k,v])=>
+    `<div class="sk-row"><span class="sk-lbl">${k}</span><div class="sk-track"><div class="sk-fill" style="width:${v}%;background:${skColor(v)}"></div></div><span class="sk-val" style="color:${skColor(v)}">${v}</span></div>`
+  ).join('');
+
+  const teamList = players.filter(p=>p.team===player.team).map(p=>{
+    const o=getOVR(p), sel=p.id===selectedPlayerId?' sq-sel':'';
+    return `<div class="sq-row${sel}" onclick="selectedPlayerId='${p.id}';updatePlayerStatsPanel()">
+      <span class="sq-num">#${p.num}</span><span class="sq-pos">${p.pos}</span>
+      <div class="sq-bar"><div style="width:${o}%;background:${skColor(o)};height:100%;border-radius:999px"></div></div>
+      <span class="sq-ovr" style="color:${skColor(o)}">${o}</span></div>`;
+  }).join('');
+
+  document.getElementById('team-table').innerHTML = `
+    <div class="ps-head">
+      <div class="ps-kit ${player.team}${player.gk?' gk':''}">GK</div>
+      <div class="ps-info"><div class="ps-pname">${player.pos} &middot; #${player.num}</div><div class="ps-club">${player.team==='home'?'AZR':'KVN'}</div></div>
+      <div class="ps-ovr-badge" style="color:${skColor(ovr)}">${ovr}<span>OVR</span></div>
+    </div>
+    <div class="ps-radar">${radarSVG(player.sk)}</div>
+    <div class="ps-sk">${statBars}</div>
+    <div class="ps-match">
+      <div class="ps-mitem"><b>${player.goals}</b><span>GOALS</span></div>
+      <div class="ps-mitem"><b>${player.passes}</b><span>PASSES</span></div>
+    </div>
+    <div class="sq-title">SQUAD</div>
+    <div class="sq-list">${teamList}</div>`;
+}
+
+// ---------- CLOCK ----------
+let seconds = 34*60 + 12;
+setInterval(() => {
+  seconds++;
+  const m = String(Math.floor(seconds/60)).padStart(2,'0');
+  const s = String(seconds%60).padStart(2,'0');
+  document.querySelector('[id-time]').textContent = m + ':' + s;
+}, 1000);
+
+// ---------- STAMINA DRIFT ----------
+function jitterStamina(elId, base){
+  const el = document.getElementById(elId);
+  setInterval(() => {
+    const val = Math.max(35, base + (Math.random()*10 - 5));
+    el.style.width = val + '%';
+  }, 4000);
+}
+jitterStamina('stam-left', 80);
+jitterStamina('stam-right', 62);
+
+// ---------- CLICK TO SEND NEAREST HOME PLAYER ----------
+document.getElementById('pitch').addEventListener('click', (e) => {
+  const rect = document.getElementById('pitch-wrap').getBoundingClientRect();
+  const x = ((e.clientX - rect.left) / rect.width) * 100;
+  const y = ((e.clientY - rect.top) / rect.height) * 100;
+  if (x < 0 || x > 100 || y < 0 || y > 100) return;
+
+  let nearest = null, best = Infinity;
+  players.forEach(p => {
+    const d = Math.hypot(p.x - x, p.y - y);
+    if (d < best){ best = d; nearest = p; }
+  });
+  if (nearest){
+    nearest.passes += 1;
+    nearest.x = Math.max(2, Math.min(98, x));
+    nearest.y = Math.max(2, Math.min(98, y));
+    ball.x = nearest.x; ball.y = Math.max(2, nearest.y - 3);
+    selectedPlayerId = nearest.id;
+    render();
+  }
+});
+
+let dragPlayer = null;
+let dragOffset = {x: 0, y: 0};
+
+function getPitchPoint(event){
+  const rect = document.getElementById('pitch-wrap').getBoundingClientRect();
+  return {
+    x: ((event.clientX - rect.left) / rect.width) * 100,
+    y: ((event.clientY - rect.top) / rect.height) * 100,
+    rect
+  };
+}
+
+document.getElementById('entities').addEventListener('pointerdown', (event) => {
+  const target = event.target.closest('.entity.home, .entity.away');
+  if (!target || target.classList.contains('ball')) return;
+
+  const player = players.find(p => nodeMap[p.id] === target);
+  if (!player) return;
+
+  dragPlayer = player;
+  selectedPlayerId = player.id;
+  const point = getPitchPoint(event);
+  dragOffset.x = player.x - point.x;
+  dragOffset.y = player.y - point.y;
+  target.setPointerCapture(event.pointerId);
+  event.preventDefault();
+});
+
+document.getElementById('entities').addEventListener('pointermove', (event) => {
+  if (!dragPlayer) return;
+  const point = getPitchPoint(event);
+  dragPlayer.x = Math.max(2, Math.min(98, point.x + dragOffset.x));
+  dragPlayer.y = Math.max(2, Math.min(98, point.y + dragOffset.y));
+  ball.x = dragPlayer.x;
+  ball.y = Math.max(2, dragPlayer.y - 3);
+
+  if ((dragPlayer.team === 'home' && dragPlayer.x >= 96) || (dragPlayer.team === 'away' && dragPlayer.x <= 4)){
+    if (!dragPlayer.scoredThisMove){
+      dragPlayer.scoredThisMove = true;
+    dragPlayer.goals += 1;
+      const scoreNode = document.getElementById(dragPlayer.team === 'home' ? 'score-home' : 'score-away');
+      scoreNode.textContent = String(parseInt(scoreNode.textContent, 10) + 1);
+      dragPlayer.x = dragPlayer.team === 'home' ? 78 : 22;
+      dragPlayer.y = Math.max(10, Math.min(90, dragPlayer.y));
+    }
+  } else {
+    dragPlayer.scoredThisMove = false;
+  }
+  render();
+});
+
+document.addEventListener('pointerup', () => {
+  if (dragPlayer) {
+    const passer = dragPlayer;
+    const receiver = players.find(p => p.id !== passer.id && Math.hypot(p.x - passer.x, p.y - passer.y) < 10);
+    if (receiver) {
+      passer.passes += 1;
+      selectedPlayerId = receiver.id;
+      receiver.x = Math.max(2, Math.min(98, passer.x + 3));
+      receiver.y = Math.max(2, Math.min(98, passer.y + 1.5));
+      ball.x = receiver.x;
+      ball.y = receiver.y - 3;
+    }
+  }
+  dragPlayer = null;
+  render();
+});
+
+window.addEventListener('resize', render);
+</script>
+</body>
+</html>
